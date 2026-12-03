@@ -45,7 +45,7 @@ fragment P on PullRequest {
   reviewDecision
   reviewThreads(first: 50) { nodes { isResolved } }
   commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 40) { nodes {
-    ... on StatusContext { context state } ... on CheckRun { name conclusion } } } } } } }
+    ... on StatusContext { context state createdAt } ... on CheckRun { name conclusion completedAt } } } } } } }
   comments(last: 3) { nodes { author { login } createdAt body } }
   timelineItems(last: 2, itemTypes: [HEAD_REF_FORCE_PUSHED_EVENT]) { nodes { ... on HeadRefForcePushedEvent { actor { login } createdAt } } }
 }'''
@@ -126,8 +126,9 @@ def pr_line(key, pr, since):
     if not pr:
         return f'{key}: not found'
     checks = (((pr['commits']['nodes'] or [{}])[0].get('commit') or {}).get('statusCheckRollup')) or {}
-    red = [c.get('context') or c.get('name') for c in checks.get('contexts', {}).get('nodes', [])
-           if (c.get('state') or c.get('conclusion') or '').upper() in ('FAILURE', 'ERROR', 'CANCELLED', 'TIMED_OUT')]
+    failed = [c for c in checks.get('contexts', {}).get('nodes', [])
+              if (c.get('state') or c.get('conclusion') or '').upper() in ('FAILURE', 'ERROR', 'CANCELLED', 'TIMED_OUT')]
+    red = [c.get('context') or c.get('name') for c in failed]
     bits = [f'{key} {pr["state"]}' + (' draft' if pr['isDraft'] else ''), f'by {pr["author"]["login"] if pr["author"] else "?"}']
     labels = [label['name'] for label in pr['labels']['nodes']]
     if labels:
@@ -148,7 +149,9 @@ def pr_line(key, pr, since):
     last = talk[-1] if talk else None
     if last:
         bits.append(f'last {last["author"]["login"] if last["author"] else "?"} {last["createdAt"][5:16].replace("T", " ")}: "{clip(last["body"], 110)}"')
-    return ' · '.join(bits) + (' *' if not since or pr['updatedAt'] > since else '')
+    # A CI result does not move the PR's updatedAt, so a check that failed since the last refresh is news of its own.
+    news = not since or pr['updatedAt'] > since or any((c.get('createdAt') or c.get('completedAt') or '') > since for c in failed)
+    return ' · '.join(bits) + (' *' if news else '')
 
 
 def task_lines(task, since_odoo, named=False):
