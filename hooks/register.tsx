@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderInput, Timer } from 'claude-code'
 
-import { checkConnections, drawConnections, missingOf } from './connections'
+import { checkConnections, drawConnections, missingOf, tableRule } from './connections'
 import { AUTO_CLAUDE, autoDone, claudeTurn, draftsOf, drawNoReview, isBack, lookOf, markDropped, openItems, ref, refreshSteps, stoppedOf, watchRows } from './list_next'
 import type { Candidate, CandidateFile, CurrentStep, Review, ReviewAsk, ReviewChat, ReviewDecision, ReviewMedia, ReviewStep, ReviewView, RowStep, RunProof, RunStep, SendStep, Todo, TodoFile } from '../types'
 import { WIDE, answerOf, changePrompt, continuePrompt, copyText, drawNext, offerLine, practicePrompt, roundPrompt, runLine, skillLines, stepKey, stepsPrompt, withMark } from './review_next'
@@ -61,6 +61,7 @@ const asks = atom({ plugin: 'todos', key: 'asks' } as const, {}, { shape: 'asks-
 const noReview = atom({ plugin: 'todos', key: 'noReview' } as const, '')
 const steps = atom({ plugin: 'todos', key: 'steps' } as const, {}, { shape: 'steps-1' })
 const idle = atom({ plugin: 'todos', key: 'idle' } as const, [], { shape: 'idle-1' })
+const drawingLogo = atom({ plugin: 'todos', key: 'drawingLogo' } as const, false)
 // The same two atoms as in connections.tsx, since a file reads only the atoms it declares.
 const connections = atom({ plugin: 'todos', key: 'connections' } as const, { rows: [], tested: '', full: false, error: '' }, { shape: 'connections-1' })
 const showConnections = atom({ plugin: 'todos', key: 'showConnections' } as const, false)
@@ -903,6 +904,37 @@ const picture = async ($: EngineInterface, path: string) => {
     drawn = { path, png: base64 }
   }
   return drawn.png
+}
+
+// The person's own picture, such as the Odoo logo with the login, heads the list three rows high where the terminal draws pictures.
+const LOGO_ROWS = 3
+
+// The picture's box at its proportions, narrowed to the pane, or nothing without a file the terminal draws.
+const logoOf = async ($: EngineInterface, room: number) => {
+  // Read so the end of a draw by tools/logo.mjs draws the header again, with the new picture.
+  await read($, drawingLogo)
+  const png = await $.fs.read(settings().logoFile, { as: 'bytes' }).then(
+    one => one.base64,
+    () => '',
+  )
+  const size = png === '' ? undefined : sizeOf(png)
+  if (!size) {
+    return undefined
+  }
+  const columns = Math.max(1, Math.min(room, Math.round((LOGO_ROWS * 2 * size.width) / size.height)))
+  return { png, columns, rows: Math.max(1, Math.round((columns * size.height) / size.width / 2)) }
+}
+
+// Only a session start runs the draw, so a draw that failed is tried again at the next start.
+const drawLogo = async ($: EngineInterface) => {
+  const s = settings()
+  if (s.login === '' || (await read($, drawingLogo)) || (await $.fs.exists(s.logoFile).catch(() => true))) {
+    return
+  }
+  await update($, drawingLogo, () => true)
+  // tools/logo.mjs stops itself after 30 s, so it can still close its headless Chrome before this limit.
+  await $.process.run(['node', `${s.root}/tools/logo.mjs`, s.login, s.logoFile], { timeoutMs: 45000 }).catch(() => undefined)
+  await update($, drawingLogo, () => false)
 }
 
 const stopFrames = () => {
@@ -1785,8 +1817,10 @@ export const register: Register = (on, options) => {
     await $.command.register({ name: 'todos', description: 'Open or close your todo pane: what others wait on first, then work still in development, then tasks nobody took yet' })
     await $.agent.register({ name: AGENT, description: 'Answers the questions asked in the todos review pane, which runs it itself.', prompt: rules(), tools: ['Read', 'Bash'], model: ASK_MODEL, effort: 'low', maxTurns: 12 }).catch(() => undefined)
     // The local check reads files only, and it runs where the plugin folder is known, so the header can count what is missing.
+    // The picture of the header is drawn there too, by a script of the plugin folder.
     if (settings().pluginRoot !== '') {
       void checkConnections($, false)
+      void drawLogo($)
     }
     await tick($, true)
     await loadCands($)
@@ -1855,7 +1889,9 @@ export const register: Register = (on, options) => {
     if ((await read($, reviewing)).path !== '') {
       return drawReview($, e)
     }
-    const { Box, Text, Button, Input } = $.ui.resolve(e)
+    const table = $.ui.resolve(e)
+    const { Box, Text, Button, Input } = table
+    const Image = 'Image' in table ? table.Image : undefined
     if (await read($, showConnections)) {
       return drawConnections($, e, {
         hold: swallow(Box, Button),
@@ -1908,8 +1944,7 @@ export const register: Register = (on, options) => {
     const effortStart = 2 + (taskWidth > 0 ? taskWidth + 3 : 0)
     const bars = [...(taskWidth > 0 ? [2 + taskWidth + 1] : []), effortStart + width + 1]
     // The rules meet the column lines in junctions, so the list reads as a table.
-    const ruleOf = (columns: number[], junction: string) =>
-      Array.from({ length: Math.max(e.props.bodyColumns, 1) }, (_, at) => (columns.includes(at) ? junction : '─')).join('')
+    const ruleOf = (columns: number[], junction: string) => tableRule(e.props.bodyColumns, columns, junction)
     const rule = (junction: string) => ruleOf(bars, junction)
     // A possible task shows its difficulty once estimated, n/a for an estimate without one, and ? before.
     const level = (cand: Candidate) => cand.difficulty ?? (cand.estimatedAt ? 'n/a' : '?')
@@ -2061,28 +2096,31 @@ export const register: Register = (on, options) => {
       )
     }
 
-    // The header is the login in the accent, or a hint where none is set, and the count of connections the last check found missing.
+    // The header is the person's picture, else the login in the accent or a hint where none is set.
+    // The count of connections the last check found missing follows it.
     const s = settings()
     const missing = missingOf(await read($, connections))
+    const missingText = `${missing} ${missing === 1 ? 'connection' : 'connections'} missing (c)`
+    const logo = Image ? await logoOf($, e.props.bodyColumns) : undefined
     return (
       <Box flexDirection="column" gap={1}>
         {swallow(Box, Button)}
-        <Text>
-          {s.login !== '' ? (
-            <Text bold color={ACCENT}>
-              {s.login}
-            </Text>
-          ) : (
-            <Text bold>todos</Text>
-          )}
-          {s.login !== '' ? <Text dimColor> · todos</Text> : <Text color={ACCENT}> · set your login in /config</Text>}
-          {missing > 0 && (
-            <Text color={ACCENT}>
-              {' · '}
-              {missing} {missing === 1 ? 'connection' : 'connections'} missing (c)
-            </Text>
-          )}
-        </Text>
+        {logo && Image ? (
+          <Image key="logo" source={{ png: logo.png }} columns={logo.columns} rows={logo.rows} alt={s.login !== '' ? `${s.login} · todos` : 'todos'} />
+        ) : (
+          <Text>
+            {s.login !== '' ? (
+              <Text bold color={ACCENT}>
+                {s.login}
+              </Text>
+            ) : (
+              <Text bold>todos</Text>
+            )}
+            {s.login !== '' ? <Text dimColor> · todos</Text> : <Text color={ACCENT}> · set your login in /config</Text>}
+            {missing > 0 && <Text color={ACCENT}> · {missingText}</Text>}
+          </Text>
+        )}
+        {logo && Image && missing > 0 && <Text color={ACCENT}>{missingText}</Text>}
         <Text>
           <Text bold>{toDo} to do</Text>
           {agentCount > 0 && <Text color={PURPLE}> · {agentCount} in progress with an agent</Text>}

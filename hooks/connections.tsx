@@ -2,9 +2,9 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, RenderChildren, RenderInput } from 'claude-code'
 
 import type { Connection, Connections } from '../types'
-import { settings, tilde } from './settings'
+import { settings } from './settings'
 
-// The five connections the kit needs: odoo.com, GitHub, the git remotes, the repos folder and Chrome.
+// The connections the kit needs: odoo.com, GitHub, each Odoo checkout with its push remote, and the programs it runs that a plain Linux lacks.
 // tools/connections.py checks them, and this file keeps its last answer and draws it.
 
 const NO_CONNECTIONS: Connections = { rows: [], tested: '', full: false, error: '' }
@@ -21,6 +21,10 @@ const LOCAL_MS = 20000
 const FULL_MS = 120000
 
 export const missingOf = (data: Connections) => data.rows.filter(one => one.status !== 'ok').length
+
+// A rule across a table of the given width, with the junction where a column line crosses it, so the rows read as a table.
+export const tableRule = (width: number, columns: number[], junction: string) =>
+  Array.from({ length: Math.max(width, 1) }, (_, at) => (columns.includes(at) ? junction : '─')).join('')
 
 const isConnection = (value: unknown): value is Connection => {
   const one = value as Connection
@@ -53,60 +57,68 @@ export async function checkConnections($: EngineInterface, full: boolean): Promi
 
 export type ConnectionsPage = { hold: RenderChildren; onBack: () => void; onTest: () => void }
 
-// The view: one row per connection, a fix line in the accent under each row that is not ok, and where the settings live.
+// The view: a table of the connections, like the list, with a fix line in the accent under the details of each that is not ok, and where the settings live.
 // The focus sits on back, so Enter can only go back.
 export async function drawConnections($: EngineInterface, e: RenderInput<'Pane'>, page: ConnectionsPage) {
   const { Box, Text, Button } = $.ui.resolve(e)
   const data = await read($, connections)
   const isTesting = await read($, testingConnections)
-  const s = settings()
-  const nameWidth = Math.max(...data.rows.map(one => one.name.length), 'repos folder'.length) + 2
+  const width = Math.min(e.props.bodyColumns, 140)
+  // Each column is as wide as its header or its widest value, and a gap sits on each side of a column line.
+  const nameWidth = Math.max(...data.rows.map(one => one.name.length), 'connection'.length)
+  const statusWidth = Math.max(...data.rows.map(one => one.status.length), 'status'.length)
+  const bars = [nameWidth + 1, nameWidth + 3 + statusWidth + 1]
+  const header = `${'connection'.padEnd(nameWidth)}   ${'status'.padEnd(statusWidth)}   details`
   return (
-    <Box flexDirection="column" width={Math.min(e.props.bodyColumns, 140)}>
+    <Box flexDirection="column" width={width}>
       {page.hold}
       <Box flexDirection="row" flexWrap="wrap" columnGap={2}>
-        <Text>
-          {s.login !== '' && (
-            <Text bold color={ACCENT}>
-              {s.login}
-            </Text>
-          )}
-          {s.login !== '' ? <Text dimColor> · todos · connections</Text> : <Text bold>todos · connections</Text>}
-        </Text>
         {isTesting ? <Text dimColor>testing…</Text> : data.tested !== '' && <Text dimColor>tested {data.tested}</Text>}
         <Button key="key-t" hotkey="t" plain label="test again" onPress={page.onTest} />
         <Button key="connections-b" hotkey="b" plain autoFocus label="back" onPress={page.onBack} />
       </Box>
       {data.rows.length === 0 && <Text dimColor>{isTesting ? 'Checking the connections…' : 'No check yet: t runs it.'}</Text>}
-      {data.rows.map(one => (
-        <Box key={`conn-${one.name}`} flexDirection="column">
-          <Box flexDirection="row">
-            <Box width={nameWidth} flexShrink={0}>
-              <Text>{one.name}</Text>
-            </Box>
-            <Box width={9} flexShrink={0}>
-              {one.status === 'ok' ? <Text dimColor>ok</Text> : <Text color={ACCENT}>{one.status}</Text>}
-            </Box>
-            <Box flexGrow={1} flexShrink={1}>
-              <Text dimColor wrap="wrap">
-                {one.details}
-              </Text>
-            </Box>
-          </Box>
-          {one.status !== 'ok' && one.fix !== '' && (
-            <Box paddingLeft={nameWidth}>
-              <Text color={ACCENT} wrap="wrap">
-                fix: {one.fix}
-              </Text>
-            </Box>
-          )}
+      {data.rows.length > 0 && (
+        <Box flexDirection="column">
+          <Text dimColor wrap="clip">
+            {header}
+          </Text>
+          <Text dimColor wrap="clip">
+            {tableRule(width, bars, '┬')}
+          </Text>
+          {data.rows.flatMap((one, at) => {
+            const hasFix = one.status !== 'ok' && one.fix !== ''
+            // A column line runs down the details and the fix line, as far as neither wraps.
+            const bar = () => <Text dimColor>{hasFix ? '│\n│' : '│'}</Text>
+            return [
+              <Box key={`conn-${one.name}`} flexDirection="row" gap={1}>
+                <Box width={nameWidth} flexShrink={0}>
+                  <Text>{one.name}</Text>
+                </Box>
+                {bar()}
+                <Box width={statusWidth} flexShrink={0}>
+                  {one.status === 'ok' ? <Text dimColor>ok</Text> : <Text color={ACCENT}>{one.status}</Text>}
+                </Box>
+                {bar()}
+                <Box flexDirection="column" flexGrow={1} flexShrink={1}>
+                  <Text dimColor wrap="wrap">
+                    {one.details}
+                  </Text>
+                  {hasFix && (
+                    <Text color={ACCENT} wrap="wrap">
+                      fix: {one.fix}
+                    </Text>
+                  )}
+                </Box>
+              </Box>,
+              <Text key={`conn-rule-${one.name}`} dimColor wrap="clip">
+                {tableRule(width, bars, at === data.rows.length - 1 ? '┴' : '┼')}
+              </Text>,
+            ]
+          })}
         </Box>
-      ))}
+      )}
       {data.error !== '' && <Text color={ACCENT}>{data.error}</Text>}
-      {data.rows.length > 0 && !data.full && <Text dimColor>This check read files only; t also calls odoo.com, GitHub and Chrome.</Text>}
-      <Text dimColor wrap="wrap">
-        Settings: /config (login, repos folder, project) and {tilde(s.settingsFile)}, read at each start and copied for the scripts to {tilde(s.mirrorPath)}. The odoo.com key stays in ~/.config/odoo-tasks/credentials.json, never in the chat.
-      </Text>
     </Box>
   )
 }

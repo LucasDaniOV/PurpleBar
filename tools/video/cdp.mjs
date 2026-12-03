@@ -99,11 +99,13 @@ const OVERLAY = String.raw`
 })();
 `;
 
-export async function launch({ port = 9241, profile, width = 1280, height = 800 }) {
+export async function launch({ port = 9241, profile, width = 1280, height = 800, args = [] }) {
     rmSync(profile, { recursive: true, force: true });
     const chrome = spawn(chromeBin(), ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
         `--window-size=${width},${height}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars',
-        '--force-color-profile=srgb', '--lang=en-US', 'about:blank'], { stdio: 'ignore' });
+        '--force-color-profile=srgb', '--lang=en-US', ...args, 'about:blank'], { stdio: 'ignore' });
+    // Chrome stops when node exits, also when launch throws or hangs before its caller can close it.
+    process.once('exit', () => chrome.kill());
     let target;
     for (let i = 0; i < 100 && !target; i++) {
         try { target = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json(); } catch { await sleep(200); }

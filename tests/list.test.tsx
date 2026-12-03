@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { NOTES, SETTINGS, TODOS, fileOf, mount, shows, start } from './kit'
+import { LOGO, LOGO_PNG, NOTES, SETTINGS, TODOS, fileOf, mount, shows, start } from './kit'
 import type { World } from './kit'
 
 const NOW = Date.UTC(2026, 10, 19, 12, 0, 0)
@@ -301,6 +301,47 @@ test('without a login the list starts with todos and asks for the login in the a
   expect((await ui.find({ type: 'Text', text: /^todos$/ }))?.props.bold).toBe(true)
   expect((await ui.find({ type: 'Text', text: /^ · set your login in \/config$/ }))?.props.color).toBe('claude')
   await ui.unmount()
+})
+
+test('a picture beside the settings file heads the list in place of the login, three rows high at its proportions', { options: { login: 'jdoe' } }, async ($, on) => {
+  const { ui } = await begin($, on, { [TODOS]: todos(), [LOGO]: LOGO_PNG })
+  const logo = await ui.find({ key: 'logo' })
+  expect([logo?.type, logo?.props.source.png, logo?.props.columns, logo?.props.rows, logo?.props.alt]).toEqual(['Image', LOGO_PNG, 18, 3, 'jdoe · todos'])
+  expect(await shows(ui, '^jdoe$')).toBe(false)
+  await ui.unmount()
+})
+
+test('a file there that is no PNG leaves the login as the header', { options: { login: 'jdoe' } }, async ($, on) => {
+  const { ui } = await begin($, on, { [TODOS]: todos(), [LOGO]: btoa('not a picture') })
+  expect(await ui.find({ key: 'logo' })).toBeUndefined()
+  expect(await shows(ui, '^jdoe$')).toBe(true)
+  await ui.unmount()
+})
+
+test('the picture a start draws heads the list once the draw ends, with no key pressed', { options: { login: 'jdoe' } }, async ($, on) => {
+  let end = () => {}
+  const ended = new Promise<void>(resolve => {
+    end = resolve
+  })
+  let world: World | undefined
+  on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: '/plugin/todos' } }))
+  on('env.set', () => ({ value: {} }))
+  // The draw holds until the test ends it, and then leaves the picture where tools/logo.mjs writes it.
+  on('process.run', async (_: unknown, e: { argv: readonly string[] }) => {
+    if (e.argv[1] === '/plugin/todos/tools/logo.mjs') {
+      await ended
+      world?.files.set(LOGO, LOGO_PNG)
+    }
+    return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+  const begun = await begin($, on, { [TODOS]: todos() }, ['process.run'])
+  world = begun.world
+  expect(await begun.ui.find({ key: 'logo' })).toBeUndefined()
+  // The draw ends outside any act of the test, so the test lets the work under way run before it looks.
+  end()
+  await begun.clock.settle()
+  expect((await begun.ui.find({ key: 'logo' }))?.type).toBe('Image')
+  await begun.ui.unmount()
 })
 
 test('a delegated row whose job in another session wrote its transcript in the last hour counts as seen', async ($, on) => {

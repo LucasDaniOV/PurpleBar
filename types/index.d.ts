@@ -193,6 +193,8 @@ declare module 'claude-code' {
       showConnections: boolean
       // Whether a connection check runs now.
       testingConnections: boolean
+      // Whether tools/logo.mjs draws the picture of the header now.
+      drawingLogo: boolean
     }
   }
 }

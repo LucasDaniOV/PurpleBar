@@ -107,11 +107,12 @@ report 2 "$ok" "todos_config.py: defaults and configMissing without settings, th
     echo "$rows"
     grep -q '^odoo.com|missing|.*refresh_api_key.py --set -' <<< "$rows" \
         && grep -q '^GitHub|missing|gh auth login' <<< "$rows" \
-        && grep -q '^git remotes|missing|.*remote add dev' <<< "$rows" \
-        && grep -q '^repos folder|ok|' <<< "$rows" \
+        && grep -q '^odoo|missing|.*/odoo remote add dev' <<< "$rows" \
+        && grep -q '^enterprise|missing|.*/enterprise remote add dev' <<< "$rows" \
+        && grep -q '^upgrade|ok|' <<< "$rows" \
         && grep -q '^Chrome|' <<< "$rows"
 ) > "$LOGS/check_3.log" 2>&1 && ok=1 || ok=0
-report 3 "$ok" "connections.py: odoo.com, GitHub and remotes missing with their fix, repos ok, Chrome as found"
+report 3 "$ok" "connections.py: odoo.com, GitHub and the dev remotes of odoo and enterprise missing with their fix, upgrade ok, Chrome as found"
 
 # 4. A refresh without key and sign-in says so in clear lines, and the merge writes the first todos.json.
 (

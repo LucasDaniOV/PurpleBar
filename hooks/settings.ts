@@ -18,6 +18,8 @@ export type Settings = {
   mirrorPath: string
   // The JSON file the person writes the settings beyond the three of /config into.
   settingsFile: string
+  // The person's own picture for the head of the list, beside the settings file and never part of the repo.
+  logoFile: string
   login: string
   prefix: string
   reposDir: string
@@ -168,6 +170,8 @@ export const settingsFrom = (given: Record<string, unknown>, env: Env, facts: Fa
     root: facts.root || kit,
     mirrorPath: `${configHome}/config.json`,
     settingsFile: `${configHome}/settings.json`,
+    // One picture per login, so a new login gets a drawing of its own.
+    logoFile: `${configHome}/logo-${prefixOf(login, '').slice(0, -1)}.png`,
     login,
     prefix: prefixOf(login, env.USER ?? ''),
     reposDir,

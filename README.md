@@ -85,20 +85,24 @@ The pane reads the file at each session start, and a toast names any key it does
 It then copies the settings the scripts need to `~/.config/todos-pane/config.json`, and every script of the kit reads that copy.
 Never edit that copy: edit `settings.json` or `/config`, then start a new session.
 
+In a terminal that draws pictures, the list starts with the Odoo logo and your login, which the first session start draws with node 22 and headless Chrome into `~/.config/todos-pane/logo-<login>.png` (without them, your login shows as text).
+Delete that file to have the next start draw it again, or put a PNG of your own there.
+`assets/odoo_logo.svg` is Odoo's own logo, copied from `odoo/addons/web/static/img` of the odoo repository.
+
 ## 5. Connections
 
 Open the pane with `/todos`, then press `c`.
-Each row says ok, missing or failed, and gives one command or step that fixes it:
+Each row says ok, missing or failed, where it found the thing, and one command or step that fixes it:
 
-- odoo.com: the API key file `~/.config/odoo-tasks/credentials.json` (mode 600), or the `ODOO_URL`, `ODOO_DB`, `ODOO_LOGIN` and `ODOO_API_KEY` variables.
+- odoo.com: the API key file `~/.config/odoo-tasks/credentials.json` (mode 600), or the `ODOO_URL`, `ODOO_DB`, `ODOO_LOGIN` and `ODOO_API_KEY` variables; the row names the one whose key the scripts use.
   The key is no plugin setting, since the scripts that call odoo.com cannot read what Claude Code keeps for a plugin; a file only you can read holds it instead.
   Make a key at https://www.odoo.com/my/security (New API Key), then store it from a shell:
   `python3 ~/.local/share/todos-pane/kit/skills/odoo-com-tasks/refresh_api_key.py --set - --login <your odoo.com email>`, and paste the key at its prompt.
   Never paste the key in the chat.
 - GitHub: `gh` signed in (`gh auth login`, then `gh auth setup-git`).
-- git remotes: a `dev` remote on the `odoo-dev` forks for odoo and enterprise, for Odoo staff with access to those forks.
-- repos folder: odoo and enterprise in the repos folder, upgrade when you have it, and the virtualenv.
-- Chrome: Chrome or Chromium, ffmpeg, node 22 and agent-browser.
+- odoo, enterprise and upgrade: each checkout in the repos folder and the remote its branches are pushed to.
+  odoo and enterprise push to a `dev` remote on the `odoo-dev` forks, for Odoo staff with access to those forks; upgrade pushes to `odoo/upgrade` itself, and is optional.
+- Chrome or Chromium, ffmpeg and agent-browser, which a plain Linux lacks: where each is found, with the version of Chrome and ffmpeg.
 
 The check at each start reads files only.
 `t` in the view also calls odoo.com and GitHub and starts Chrome headless.

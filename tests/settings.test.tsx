@@ -106,6 +106,29 @@ test('without the plugin folder nothing is linked, mirrored or exported', async 
   expect(sets).toEqual({})
 })
 
+// The draw of the picture of the header for the login J.Doe, as a session start runs it, into the file of that login.
+const PICTURE = '/home/dev/.config/todos-pane/logo-j_doe.png'
+const DRAW = ['node', `${ROOT}/tools/logo.mjs`, 'J.Doe', PICTURE]
+const drawsOf = (world: { runs: string[][] }) => world.runs.filter(argv => argv[1] === DRAW[1])
+
+test('a login with no picture yet makes each start draw one, until the picture is there', { options: { login: 'J.Doe' } }, async ($, on) => {
+  withRoot(on)
+  const world = await start($, on)
+  expect(drawsOf(world)).toEqual([DRAW])
+  // The answer of the kit leaves no picture, so the next start draws again, and none does once the picture is there.
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  expect(drawsOf(world)).toEqual([DRAW, DRAW])
+  world.files.set(PICTURE, 'a picture')
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  expect(drawsOf(world)).toEqual([DRAW, DRAW])
+})
+
+test('without a login no picture is drawn', async ($, on) => {
+  withRoot(on)
+  const world = await start($, on)
+  expect(drawsOf(world)).toEqual([])
+})
+
 test('the system prompt carries the workspace rules with the database prefix', { options: { login: 'jdoe' } }, async ($, on) => {
   on('prompt.compose', () => ({ sections: [] }))
   await start($, on)

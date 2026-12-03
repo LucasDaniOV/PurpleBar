@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Checks the five connections the todos kit needs: odoo.com, GitHub, the git remotes, the repos folder and Chrome.
+"""Checks the connections the todos kit needs: odoo.com, GitHub, each Odoo checkout with its push remote, and Chrome, ffmpeg and agent-browser.
 
-Each row says ok, missing or failed, what was found, and one command or step that fixes it.
+Each row says ok, missing or failed, where it found the thing, and one command or step that fixes it.
 --local reads files and runs version commands only; without it the check also calls odoo.com and GitHub and starts Chrome headless.
 Nothing here writes, and the odoo.com key is never printed.
 
@@ -28,10 +28,14 @@ import todos_config  # noqa: E402
 KEY_FILE = os.path.join(todos_config.home(), '.config', 'odoo-tasks', 'credentials.json')
 CHROMES = ('google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser')
 AGENT_BROWSER = '~/.local/share/agent-browser/node_modules/.bin/agent-browser'
-# The file of the settings beyond the three of /config, where the pane reads it.
-SETTINGS_FILE = os.path.join(todos_config.xdg('XDG_CONFIG_HOME', '.config'), 'todos-pane', 'settings.json')
 REPOS = ('odoo', 'enterprise', 'upgrade')
-NODE_MIN = 22
+# The programs the kit runs that a plain Linux lacks: the row, the commands that stand for it, how to read its version, and its fix.
+PROGRAMS = (
+    ('Chrome', CHROMES, ('--version', r'(\d+)\.'), 'install Google Chrome; the video kit runs it headless, never in a window'),
+    ('ffmpeg', ('ffmpeg',), ('-version', r'version n?(\d+\.\d+)'), 'install ffmpeg with the system package manager'),
+    # odoo-browser takes agent-browser from PATH, else from the folder its install line fills.
+    ('agent-browser', ('agent-browser', AGENT_BROWSER), None, 'npm install --prefix ~/.local/share/agent-browser agent-browser'),
+)
 ORDER = {'ok': 0, 'missing': 1, 'failed': 2}
 
 
@@ -63,7 +67,7 @@ def odoo_com(values, full):
         try:
             with open(KEY_FILE, encoding='utf-8') as f:
                 creds = json.load(f)
-            source = 'key file'
+            source = tilde(KEY_FILE)
         except (OSError, ValueError) as error:
             problems.append(('failed', key_fix))
             details.append(f'{tilde(KEY_FILE)} cannot be read: {error}')
@@ -71,8 +75,6 @@ def odoo_com(values, full):
         if mode & 0o077:
             problems.append(('failed', f'chmod 600 {tilde(KEY_FILE)}'))
             details.append(f'key file mode {mode:o}, readable by others')
-        elif source:
-            source = 'key file, mode 600'
     for key, env in (('url', 'ODOO_URL'), ('db', 'ODOO_DB'), ('login', 'ODOO_LOGIN'), ('api_key', 'ODOO_API_KEY')):
         if os.environ.get(env):
             creds[key] = os.environ[env]
@@ -85,9 +87,7 @@ def odoo_com(values, full):
     if missing:
         problems.append(('missing', key_fix))
         details.append('no ' + ' and no '.join('database' if key == 'db' else key for key in missing))
-    else:
-        details.insert(0, f"{creds['login']}, database {creds['db']}")
-    details.append(source)
+    details.insert(0, source)
     if full and not missing:
         socket.setdefaulttimeout(15)
         started = time.monotonic()
@@ -136,108 +136,51 @@ def github(full):
     return row('GitHub', problems, details)
 
 
-def checkouts(values):
-    """The Odoo repos found in the repos folder, as git checkouts."""
-    return [name for name in REPOS if os.path.exists(os.path.join(values['reposDir'], name, '.git'))]
+def checkout(values, name):
+    """One Odoo repo of the repos folder: its checkout, then the remote its branches are pushed to."""
+    folder = os.path.join(values['reposDir'], name)
+    if not os.path.exists(os.path.join(folder, '.git')):
+        if name == 'upgrade':
+            return row(name, [], [tilde(folder), 'no checkout (optional)'])
+        return row(name, [('missing', f'git clone git@github.com:odoo/{name}.git {tilde(folder)}, or set the repos folder in /config')], [tilde(folder), 'no checkout'])
+    code, out, _ = run(['git', '-C', folder, 'remote', '-v'])
+    # Branches of odoo and enterprise go to the odoo-dev forks, and upgrade branches go to odoo/upgrade itself.
+    owners = 'odoo-dev|odoo' if name == 'upgrade' else 'odoo-dev'
+    hit = next((line.split() for line in out.splitlines() if re.search(rf'[:/]({owners})/{name}(\.git)?\s', line)), None) if code == 0 else None
+    if not hit:
+        remote, owner = ('origin', 'odoo') if name == 'upgrade' else ('dev', 'odoo-dev')
+        fix = f'git -C {tilde(folder)} remote add {remote} git@github.com:{owner}/{name}.git'
+        return row(name, [('missing', fix)], [tilde(folder), f"no remote on {owners.replace('|', ' or ')}"])
+    return row(name, [], [tilde(folder), f"{hit[0]} → {re.search(rf'({owners})/{name}', hit[1]).group(0)}"])
 
 
-def git_remotes(values):
-    found = checkouts(values)
-    if not found:
-        return row('git remotes', [('missing', 'see the repos folder row')], [f"no odoo, enterprise or upgrade checkout in {tilde(values['reposDir'])}"])
-    details, lacking = [], []
-    for name in found:
-        code, out, _ = run(['git', '-C', os.path.join(values['reposDir'], name), 'remote', '-v'])
-        # Branches of odoo and enterprise go to the odoo-dev forks, and upgrade branches go to odoo/upgrade itself.
-        owners = 'odoo-dev|odoo' if name == 'upgrade' else 'odoo-dev'
-        hit = next((line.split() for line in out.splitlines() if re.search(rf'[:/]({owners})/{name}(\.git)?\s', line)), None) if code == 0 else None
-        if hit:
-            details.append(f"{name}: {hit[0]} → {re.search(rf'({owners})/{name}', hit[1]).group(0)}")
-        else:
-            lacking.append(name)
-    if not lacking:
-        return row('git remotes', [], details)
-    first = lacking[0]
-    fix = f"git -C {tilde(values['reposDir'])}/{first} remote add dev git@github.com:odoo-dev/{first}.git"
-    if len(lacking) > 1:
-        fix += f" (same for {', '.join(lacking[1:])})"
-    return row('git remotes', [('missing', fix)], [f"{' and '.join(lacking)} {'has' if len(lacking) == 1 else 'have'} no remote on odoo-dev"] + details)
-
-
-def repos_folder(values):
-    repos = values['reposDir']
-
-    def clone(name):
-        return f'git clone git@github.com:odoo/{name}.git {tilde(repos)}/{name}, or set the folder in /config'
-    if not os.path.isdir(repos):
-        return row('repos folder', [('missing', clone('odoo') + ', then the same for enterprise')], [f'{tilde(repos)} does not exist'])
-    problems, present = [], []
-    for name, marker in (('odoo', 'odoo-bin'), ('enterprise', 'web_enterprise'), ('upgrade', '')):
-        if os.path.exists(os.path.join(repos, name, marker)):
-            present.append(name)
-        elif name != 'upgrade':
-            problems.append(('missing', clone(name)))
-    details = [f"{tilde(repos)}: {', '.join(present) or 'no Odoo repo'}"]
-    if 'upgrade' not in present:
-        details.append('no upgrade (optional)')
-    for name in ('odoo', 'enterprise'):
-        if name not in present:
-            details.append(f'no {name}')
-    venv = values.get('venv') or ''
-    if venv and not os.path.isdir(venv):
-        problems.append(('missing', f'python3 -m venv {tilde(venv)}, then install odoo/requirements.txt into it, or clear venv in {tilde(SETTINGS_FILE)}'))
-        details.append(f'venv {tilde(venv)} does not exist')
-    else:
-        details.append(f'venv {tilde(venv)}' if venv else 'no venv')
-    return row('repos folder', problems, details)
-
-
-def chrome(full):
-    binary = next((one for one in CHROMES if shutil.which(one)), '')
-    problems, details = [], []
-    if not binary:
-        problems.append(('missing', 'install Google Chrome; the video kit runs it headless, never in a window'))
-        details.append('no google-chrome or chromium on PATH')
-    else:
-        _, out, _ = run([binary, '--version'])
-        version = re.search(r'(\d+)\.', out)
-        details.append(f"{binary} {version.group(1) if version else ''}".strip())
-    if shutil.which('ffmpeg'):
-        _, out, _ = run(['ffmpeg', '-version'])
-        version = re.search(r'version n?(\d+\.\d+)', out)
-        details.append(f"ffmpeg {version.group(1) if version else ''}".strip())
-    else:
-        problems.append(('missing', 'install ffmpeg with the system package manager'))
-        details.append('no ffmpeg')
-    node_major = 0
-    if shutil.which('node'):
-        _, out, _ = run(['node', '--version'])
-        found = re.match(r'v(\d+)', out.strip())
-        node_major = int(found.group(1)) if found else 0
-    if node_major >= NODE_MIN:
-        details.append(f'node {node_major}')
-    else:
-        problems.append(('missing', f'install node {NODE_MIN} or newer'))
-        details.append(f'node {node_major} is older than {NODE_MIN}' if node_major else 'no node')
-    # odoo-browser takes agent-browser from PATH, else from the folder its install line fills.
-    if shutil.which('agent-browser') or os.access(os.path.expanduser(AGENT_BROWSER), os.X_OK):
-        details.append('agent-browser')
-    else:
-        problems.append(('missing', 'npm install --prefix ~/.local/share/agent-browser agent-browser'))
-        details.append('no agent-browser')
-    if full and binary:
-        # A profile of its own keeps the check away from a Chrome the person has open.
-        profile = tempfile.mkdtemp(prefix='todos-chrome-')
-        try:
-            code, out, err = run([binary, '--headless=new', f'--user-data-dir={profile}', '--no-first-run', '--dump-dom', 'about:blank'], timeout=20)
-        finally:
-            shutil.rmtree(profile, ignore_errors=True)
-        if code == 0 and '<html' in out:
-            details[0] += ' runs headless'
-        else:
-            problems.append(('failed', f'run {binary} --headless=new --dump-dom about:blank and read its error'))
-            details.append(f"headless start failed: {(err.strip().splitlines() or ['no answer'])[-1][:120]}")
-    return row('Chrome', problems, details)
+def programs(full):
+    """One row per program the kit runs that a plain Linux lacks: where which finds it, with its version where the check reads one."""
+    rows = []
+    for name, commands, version, fix in PROGRAMS:
+        path = next(filter(None, (shutil.which(os.path.expanduser(one)) for one in commands)), '')
+        if not path:
+            rows.append(row(name, [('missing', fix)], ['not found']))
+            continue
+        problems, details = [], [tilde(path)]
+        if version:
+            flag, pattern = version
+            found = re.search(pattern, run([path, flag])[1])
+            details.append(f'version {found.group(1)}' if found else 'version unknown')
+        if name == 'Chrome' and full:
+            # A profile of its own keeps the check away from a Chrome the person has open.
+            profile = tempfile.mkdtemp(prefix='todos-chrome-')
+            try:
+                code, out, err = run([path, '--headless=new', f'--user-data-dir={profile}', '--no-first-run', '--dump-dom', 'about:blank'], timeout=20)
+            finally:
+                shutil.rmtree(profile, ignore_errors=True)
+            if code == 0 and '<html' in out:
+                details.append('runs headless')
+            else:
+                problems.append(('failed', f'run {tilde(path)} --headless=new --dump-dom about:blank and read its error'))
+                details.append(f"headless start failed: {(err.strip().splitlines() or ['no answer'])[-1][:120]}")
+        rows.append(row(name, problems, details))
+    return rows
 
 
 def check(full):
@@ -245,7 +188,7 @@ def check(full):
     return {
         'tested': time.strftime('%H:%M'),
         'full': full,
-        'rows': [odoo_com(values, full), github(full), git_remotes(values), repos_folder(values), chrome(full)],
+        'rows': [odoo_com(values, full), github(full), *(checkout(values, name) for name in REPOS), *programs(full)],
     }
 
 

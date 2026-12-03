@@ -10,6 +10,9 @@ export const TODOS = '/home/dev/src/notes/todos.json'
 export const NOTES = '/home/dev/src/notes'
 // The settings file a test writes the settings beyond the three of /config into.
 export const SETTINGS = '/home/dev/.config/todos-pane/settings.json'
+// The person's picture beside the settings file, and a clear PNG of 300 by 100 pixels to stand for it.
+export const LOGO = '/home/dev/.config/todos-pane/logo-jdoe.png'
+export const LOGO_PNG = 'iVBORw0KGgoAAAANSUhEUgAAASwAAABkCAYAAAA8AQ3AAAAAi0lEQVR42u3BMQEAAADCoPVPbQwfoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAeBvVMwABCedU1wAAAABJRU5ErkJggg=='
 
 export const PANE = {
   plugin: 'todos',
