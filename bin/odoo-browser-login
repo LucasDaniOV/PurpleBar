@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# For the person only: opens Chrome in a normal window on the kit's browser profile, to sign in to runbot and Google once.
+# It stops the kit's headless Chrome first, since one profile serves one Chrome at a time.
+# Close the window when done: the sign-ins stay in the profile, and the next odoo-browser call starts Chrome headless again.
+# Claude never runs it.
+set -euo pipefail
+# A tool of the same name further on PATH is the person's own, so it runs in place of this one.
+# TODOS_NO_HANDOFF keeps a second copy of the kit from handing the call back.
+if [ -z "${TODOS_NO_HANDOFF:-}" ]; then
+    SELF=$(realpath "${BASH_SOURCE[0]}")
+    IFS=: read -r -a FOLDERS <<< "${PATH:-}"
+    for FOLDER in "${FOLDERS[@]}"; do
+        OTHER=$FOLDER/odoo-browser-login
+        if [ -n "$FOLDER" ] && [ -f "$OTHER" ] && [ -x "$OTHER" ] && [ "$(realpath "$OTHER")" != "$SELF" ]; then
+            TODOS_NO_HANDOFF=1 exec "$OTHER" "$@"
+        fi
+    done
+fi
+case ${XDG_DATA_HOME:-} in
+    /*) DATA=$XDG_DATA_HOME/todos-pane ;;
+    *) DATA=$HOME/.local/share/todos-pane ;;
+esac
+PROFILE=$DATA/browser-profile
+PIDFILE=$DATA/browser.pid
+if [ -f "$PIDFILE" ]; then
+    PID=$(cat "$PIDFILE")
+    # Only a Chrome that runs on this profile is stopped.
+    if [ -n "$PID" ] && tr '\0' ' ' < "/proc/$PID/cmdline" 2>/dev/null | grep -q -- "--user-data-dir=$PROFILE"; then
+        kill "$PID"
+        for _ in $(seq 1 25); do
+            if ! kill -0 "$PID" 2>/dev/null; then break; fi
+            sleep 0.2
+        done
+    fi
+    : > "$PIDFILE"
+fi
+CHROME=${CHROME_BIN:-}
+for NAME in google-chrome google-chrome-stable chromium chromium-browser; do
+    if [ -z "$CHROME" ] && command -v "$NAME" >/dev/null; then
+        CHROME=$NAME
+    fi
+done
+if [ -z "$CHROME" ]; then
+    echo "odoo-browser-login: no google-chrome or chromium on PATH; install Google Chrome." >&2
+    exit 1
+fi
+mkdir -p "$PROFILE"
+echo "Sign in to runbot and Google in the window that opens, then close it: the sign-ins stay." >&2
+"$CHROME" --user-data-dir="$PROFILE" --no-first-run --no-default-browser-check "${@:-https://runbot.odoo.com}" https://accounts.google.com >/dev/null 2>&1

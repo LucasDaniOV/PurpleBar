@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Runs agent-browser against the kit's own headless Chrome, and starts that Chrome first when it is not running.
+# That Chrome runs headless with a profile of its own, so it never opens a window on the screen.
+# Every session shares it: open your own tab with "tab new <url>".
+# "close" would quit the shared browser for everyone, so it closes the current tab only.
+# The person signs in to runbot and Google once with odoo-browser-login; Claude never runs that one.
+set -euo pipefail
+# A tool of the same name further on PATH is the person's own, so it runs in place of this one.
+# TODOS_NO_HANDOFF keeps a second copy of the kit from handing the call back.
+if [ -z "${TODOS_NO_HANDOFF:-}" ]; then
+    SELF=$(realpath "${BASH_SOURCE[0]}")
+    IFS=: read -r -a FOLDERS <<< "${PATH:-}"
+    for FOLDER in "${FOLDERS[@]}"; do
+        OTHER=$FOLDER/odoo-browser
+        if [ -n "$FOLDER" ] && [ -f "$OTHER" ] && [ -x "$OTHER" ] && [ "$(realpath "$OTHER")" != "$SELF" ]; then
+            TODOS_NO_HANDOFF=1 exec "$OTHER" "$@"
+        fi
+    done
+fi
+PORT=${ODOO_BROWSER_PORT:-9333}
+case ${XDG_DATA_HOME:-} in
+    /*) DATA=$XDG_DATA_HOME/todos-pane ;;
+    *) DATA=$HOME/.local/share/todos-pane ;;
+esac
+PROFILE=$DATA/browser-profile
+up() { curl -s -o /dev/null --max-time 1 "http://127.0.0.1:$PORT/json/version"; }
+
+# agent-browser from PATH, else from the folder its install line fills.
+AB=$(command -v agent-browser || true)
+if [ -z "$AB" ] && [ -x "$HOME/.local/share/agent-browser/node_modules/.bin/agent-browser" ]; then
+    AB=$HOME/.local/share/agent-browser/node_modules/.bin/agent-browser
+fi
+if [ -z "$AB" ]; then
+    echo "odoo-browser: agent-browser is missing; install it with: npm install --prefix ~/.local/share/agent-browser agent-browser" >&2
+    exit 1
+fi
+if ! up; then
+    CHROME=${CHROME_BIN:-}
+    for NAME in google-chrome google-chrome-stable chromium chromium-browser; do
+        if [ -z "$CHROME" ] && command -v "$NAME" >/dev/null; then
+            CHROME=$NAME
+        fi
+    done
+    if [ -z "$CHROME" ]; then
+        echo "odoo-browser: no google-chrome or chromium on PATH; install Google Chrome." >&2
+        exit 1
+    fi
+    mkdir -p "$PROFILE"
+    # Its own session, so the Chrome outlives this call; odoo-browser-login stops it by this pid.
+    setsid nohup "$CHROME" --headless=new --remote-debugging-port="$PORT" --user-data-dir="$PROFILE" \
+        --no-first-run --no-default-browser-check about:blank > "$DATA/browser.log" 2>&1 &
+    echo $! > "$DATA/browser.pid"
+    for _ in $(seq 1 50); do
+        if up; then break; fi
+        sleep 0.2
+    done
+    if ! up; then
+        echo "odoo-browser: Chrome did not answer on port $PORT; see $DATA/browser.log." >&2
+        exit 1
+    fi
+fi
+if [ "${1:-}" = close ]; then
+    set -- tab close
+fi
+exec "$AB" --cdp "$PORT" "$@"

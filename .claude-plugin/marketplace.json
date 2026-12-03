@@ -1,0 +1,6 @@
+{
+  "name": "todos-pane",
+  "description": "Todo pane and hand-over kit for Odoo R&D work in Claude Code.",
+  "owner": { "name": "todos-pane" },
+  "plugins": [{ "name": "todos", "source": "./", "description": "Todo pane beside the chat, with review pages and a hand-over kit." }]
+}

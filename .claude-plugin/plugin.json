@@ -1,0 +1,26 @@
+{
+  "name": "todos",
+  "version": "0.2.0",
+  "description": "Todo pane beside the chat: what others wait on first, then work still in development; press x to settle one.",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "login": {
+      "type": "string",
+      "title": "Odoo login",
+      "description": "Your short Odoo login, such as jdoe. The pane header shows it, and scratch databases start with it.",
+      "default": ""
+    },
+    "reposDir": {
+      "type": "directory",
+      "title": "Odoo repos folder",
+      "description": "The folder that holds odoo, enterprise and upgrade side by side.",
+      "default": "~/src"
+    },
+    "project": {
+      "type": "number",
+      "title": "odoo.com project id",
+      "description": "The project whose approved tasks nobody took yet show under the todos. 0 turns that list off. Every other setting goes in ~/.config/todos-pane/settings.json (see the README).",
+      "default": 0
+    }
+  }
+}

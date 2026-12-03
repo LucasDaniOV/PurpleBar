@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Removes scratch databases, their filestores and scratch folders, without an rm in the command line.
+
+Usage: scratch-clean db <name>... drops <prefix>* databases (dropdb --if-exists) and their filestores.
+Usage: scratch-clean dir <path>... deletes files and folders under the scratch root, /tmp/claude-<uid> by default.
+The prefix is the scratch database prefix of the todos settings: the Odoo login, then an underscore.
+It refuses anything else, so a typo cannot reach real data.
+"""
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+# The kit may be a plugin folder that sessions watch, so no bytecode is written next to its files.
+sys.dont_write_bytecode = True
+# python3 -I leaves the script's own folder off sys.path, and a link anywhere still finds the kit.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), 'tools'))
+import todos_config  # noqa: E402
+
+
+def filestore():
+    """Odoo's filestore folder of this user, where Odoo keeps it without a data_dir of its own."""
+    data = os.environ.get('XDG_DATA_HOME', '')
+    base = data if data.startswith('/') else os.path.join(todos_config.home(), '.local', 'share')
+    return os.path.join(base, 'Odoo', 'filestore')
+
+
+def drop_db(name, prefix):
+    if not re.fullmatch(re.escape(prefix) + r'[a-z0-9_]+', name):
+        sys.exit(f'scratch-clean: refusing database {name!r}: only {prefix}* scratch databases.')
+    done = subprocess.run(['dropdb', '--if-exists', name], capture_output=True, text=True, check=False)
+    if done.returncode:
+        sys.exit(f'scratch-clean: dropdb {name} failed: {done.stderr.strip()}')
+    store = os.path.join(filestore(), name)
+    if os.path.isdir(store) and not os.path.islink(store):
+        shutil.rmtree(store)
+    print(f'dropped {name}')
+
+
+def remove_dir(path, root):
+    real = os.path.realpath(os.path.expanduser(path))
+    inside = os.path.realpath(root) + os.sep
+    if not real.startswith(inside):
+        sys.exit(f'scratch-clean: refusing {path!r}: only files and folders inside {root}.')
+    if os.path.isdir(real) and not os.path.islink(real):
+        shutil.rmtree(real)
+    elif os.path.lexists(real):
+        os.remove(real)
+    print(f'removed {real}')
+
+
+def other_tool(name):
+    """The first tool of this name on PATH that is not this file: the person's own, which runs in place of this one."""
+    # TODOS_NO_HANDOFF keeps a second copy of the kit from handing the call back.
+    if os.environ.get('TODOS_NO_HANDOFF'):
+        return None
+    me = os.path.realpath(__file__)
+    for folder in os.environ.get('PATH', '').split(os.pathsep):
+        path = os.path.join(folder, name)
+        if folder and os.path.isfile(path) and os.access(path, os.X_OK) and os.path.realpath(path) != me:
+            return path
+    return None
+
+
+def main(args):
+    if len(args) < 2 or args[0] not in ('db', 'dir'):
+        sys.exit(__doc__.strip())
+    values = todos_config.load()
+    if args[0] == 'db':
+        # Without the settings the prefix would come from the system user, which is not the one the databases were named with.
+        todos_config.need(values)
+        for name in args[1:]:
+            drop_db(name, values['prefix'])
+    else:
+        for path in args[1:]:
+            remove_dir(path, values['scratchRoot'])
+
+
+if __name__ == '__main__':
+    other = other_tool('scratch-clean')
+    if other:
+        os.execve(other, [other, *sys.argv[1:]], {**os.environ, 'TODOS_NO_HANDOFF': '1'})
+    main(sys.argv[1:])
