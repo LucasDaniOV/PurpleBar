@@ -123,16 +123,11 @@ def github(full):
             problems.append(('failed', fix))
             details.append(f"gh auth status failed: {(err.strip().splitlines() or ['no answer'])[-1][:120]}")
         else:
-            readable = []
             for repo in ('odoo/odoo', 'odoo/enterprise'):
                 code, out, _ = run(['gh', 'api', f'repos/{repo}', '--jq', '.permissions.pull'], timeout=30)
-                if code == 0 and out.strip() == 'true':
-                    readable.append(repo)
-                else:
+                if code != 0 or out.strip() != 'true':
                     problems.append(('failed', f'ask for read access to {repo} on GitHub'))
                     details.append(f'cannot read {repo}')
-            if readable:
-                details.append('reads ' + ' and '.join(readable))
     return row('GitHub', problems, details)
 
 
