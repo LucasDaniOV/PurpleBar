@@ -1251,14 +1251,20 @@ test('a question asked on a page is saved there with the answer Claude gives, an
 })
 
 test('a question Claude leaves unanswered turns red after 15 minutes', async ($, on) => {
-  const clock = mock.clock(on, { now: Date.UTC(2026, 10, 18, 15, 0, 0) })
+  // The pane reads the time the test holds in now, so a quarter of an hour passes in one step instead of thousands of frames and ticks.
+  // Each advance of the mock clock then runs the tick once, at the time now holds.
+  let now = Date.UTC(2026, 10, 18, 15, 0, 0)
+  on('clock.now', () => ({ value: now }))
+  const clock = mock.clock((name: string, ...rest: unknown[]) => (name === 'clock.now' ? undefined : on(name, ...rest)), { now })
   agents(on)
   const { ui } = await openReview($, on, { clock: false })
 
   await ui.input({ key: 'ask-0', text: 'Why 20.0?' })
-  await clock.advance(14 * 60 * 1000)
+  now += 14 * 60 * 1000
+  await clock.advance(15000)
   expect(await shows(ui, '^Claude is thinking…$')).toBe(true)
-  await clock.advance(90 * 1000)
+  now += 90 * 1000
+  await clock.advance(15000)
   expect(await shows(ui, 'Claude is thinking')).toBe(false)
   expect((await ui.find({ type: 'Text', text: /^Claude did not answer within 15 minutes.$/ }))?.props.color).toBe('error')
   await ui.unmount()

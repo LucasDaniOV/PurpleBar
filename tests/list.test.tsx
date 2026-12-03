@@ -40,8 +40,9 @@ const reviewOf = (task: string, next: object[], decisions: object[] = []) => ({ 
 const without = (on: any, names: string[]) => (name: string, ...rest: unknown[]) => (names.includes(name) ? undefined : on(name, ...rest))
 
 // The kit's clock never moves, so the tick runs on a clock the test advances.
+// A test that brings its own clock.now keeps it from the mock clock too, which then only runs the timers.
 const begin = async ($: any, on: any, files: Record<string, string | object>, own: string[] = []) => {
-  const clock = mock.clock(on, { now: NOW })
+  const clock = mock.clock(without(on, own), { now: NOW })
   const world = await start($, without(on, ['clock.every', 'clock.now', ...own]), { [`${NOTES}/candidates.json`]: { items: [] }, ...files })
   return { world, clock, ui: await mount($) }
 }
@@ -346,29 +347,32 @@ test('the picture a start draws heads the list once the draw ends, with no key p
 
 test('a delegated row whose job in another session wrote its transcript in the last hour counts as seen', async ($, on) => {
   const JOB = '/tmp/test-runs/projects/-home-dev-src/j1.jsonl'
+  // The pane reads the time the test holds in now, so each wait passes in one step instead of hundreds of ticks.
+  let now = NOW
   let mtimeMs = NOW
+  on('clock.now', () => ({ value: now }))
   on('fs.stat', (_: unknown, e: { path: string }) => (e.path === JOB ? { value: { kind: 'file', size: 1, mtimeMs, isLink: false } } : { deny: `ENOENT: ${e.path}` }))
-  const { clock, ui } = await begin($, on, { [TODOS]: todos({ a: { delegated: true, run: JOB } }) }, ['fs.stat'])
+  const { clock, ui } = await begin($, on, { [TODOS]: todos({ a: { delegated: true, run: JOB } }) }, ['fs.stat', 'clock.now'])
   const hints = async () => (await ui.findAll({ type: 'Text', text: /^ · no agent seen here$/ })).length
   await clock.advance(TICK)
   await clock.advance(TICK)
   expect(await hints()).toBe(0)
 
   // The job keeps writing, so fifty minutes later the row still counts as seen.
-  await clock.advance(50 * 60 * 1000)
+  now += 50 * 60 * 1000
   mtimeMs = NOW + 50 * 60 * 1000
   await clock.advance(TICK)
   await clock.advance(TICK)
   expect(await hints()).toBe(0)
 
   // Half an hour on one test run writes nothing, and the row still counts as seen.
-  await clock.advance(30 * 60 * 1000)
+  now += 30 * 60 * 1000
   await clock.advance(TICK)
   await clock.advance(TICK)
   expect(await hints()).toBe(0)
 
   // The job stopped writing over an hour ago, so the hint is back.
-  await clock.advance(31 * 60 * 1000)
+  now += 31 * 60 * 1000
   await clock.advance(TICK)
   await clock.advance(TICK)
   expect(await hints()).toBe(1)
