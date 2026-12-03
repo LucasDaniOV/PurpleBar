@@ -61,7 +61,7 @@ def row(name, problems, details):
 
 
 def odoo_com(full):
-    key_fix = f'make a key at https://www.odoo.com/my/security and write it into {tilde(KEY_FILE)} (mode 600), as the README says'
+    key_fix = f'make a key at https://www.odoo.com/my/security and write it into {tilde(KEY_FILE)} (mode 600)'
     creds, source, problems, details = {}, '', [], []
     if os.path.exists(KEY_FILE):
         try:

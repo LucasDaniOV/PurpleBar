@@ -19,7 +19,7 @@
     "project": {
       "type": "number",
       "title": "odoo.com project id",
-      "description": "The project whose approved tasks nobody took yet show under the todos. 0 turns that list off. Every other setting goes in ~/.config/todos-pane/settings.json (see the README).",
+      "description": "The project whose approved tasks nobody took yet show under the todos. 0 turns that list off. Every other setting goes in ~/.config/todos-pane/settings.json (see docs/setup.md).",
       "default": 0
     }
   }
