@@ -142,6 +142,7 @@ check('go: every phase in order, and a clean push step', async () => {
   const handover = go.prompt('hand-over')
   holds(handover, 'one run step with id "push"', 'the hand-over prompt')
   holds(handover, 'Then run the practice run', 'the hand-over prompt')
+  holds(handover, 'frames folder /work/notes/task-1234567/video/pane_frames titled', 'the hand-over prompt')
   // The fix round sends the blocker, major and minor findings, never the nits.
   const sent = JSON.parse(go.prompt('fix').split('The helpers found:\n')[1].split('\n\nThis is the only fix round')[0])
   same(sent.map(one => one.severity), ['major', 'minor'], 'findings sent to the fix round')

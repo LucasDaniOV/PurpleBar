@@ -278,13 +278,13 @@ class VideoTest(KitTest):
             self.assertEqual(f.read(8), b'\x89PNG\r\n\x1a\n')
 
     @unittest.skipUnless(shutil.which('node') and shutil.which('ffmpeg'), 'node or ffmpeg is missing')
-    def test_encode_writes_webm_and_mp4(self):
+    def test_encode_writes_webm_mp4_and_pane_frames(self):
         raw = self.path('raw')
         os.makedirs(raw)
         for index, color in enumerate(((200, 0, 0), (0, 200, 0), (0, 0, 200))):
-            self.picture(os.path.join(raw, f'f{index:06d}.jpg'), color, kind='JPEG')
+            self.picture(os.path.join(raw, f'f{index:06d}.jpg'), color, size=(2048, 96), kind='JPEG')
         with open(os.path.join(raw, 'timeline.json'), 'w', encoding='utf-8') as f:
-            json.dump({'fps': 5, 'timeline': [0, 0, 1, 1, 2, 2, 2, 2, 2, 2], 'marks': [{'id': 'a', 't': 0.4}]}, f)
+            json.dump({'fps': 5, 'timeline': [0, 0, 1, 1, 2, 2, 0, 0, 1, 1], 'marks': [{'id': 'a', 't': 0.4}]}, f)
         # A gst-inspect-1.0 that finds nothing sends the MP4 through ffmpeg's libx264, the path of a machine without GStreamer.
         with open(self.path('bin', 'gst-inspect-1.0'), 'w', encoding='utf-8') as f:
             f.write('#!/bin/sh\nexit 1\n')
@@ -297,6 +297,16 @@ class VideoTest(KitTest):
         self.assertGreater(os.path.getsize(os.path.join(out, 'demo.mp4')), 0)
         with open(os.path.join(out, 'marks.json'), encoding='utf-8') as f:
             self.assertEqual(json.load(f), [{'id': 'a', 't': 0.4, 'part': 1}])
+        pane = os.path.join(out, 'pane_frames')
+        with open(os.path.join(pane, 'frames.json'), encoding='utf-8') as f:
+            self.assertEqual(json.load(f), {'fps': 4, 'width': 1024, 'height': 48, 'count': 8})
+        self.assertEqual(sorted(os.listdir(pane)), [f'frame-{n:04d}.png' for n in range(1, 9)] + ['frames.json', 'video.mp4'])
+        pngs = []
+        for n in range(1, 9):
+            with open(os.path.join(pane, f'frame-{n:04d}.png'), 'rb') as f:
+                pngs.append(f.read())
+        # At 4 frames a second, frame n shows tick (n - 1) * 5 // 4: red, red, green, green, blue, red, red, green.
+        self.assertEqual([pngs.index(png) for png in pngs], [0, 0, 2, 2, 4, 0, 0, 2])
 
 
 class SyntaxTest(unittest.TestCase):

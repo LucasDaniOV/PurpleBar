@@ -21,8 +21,9 @@ The tools live in `<kit>/tools/video/`, where `<kit>` is the kit folder the todo
   Chrome runs in the system time zone: set `TZ` before `node` when a demo needs another one.
 - `film_example.mjs`: how a film script uses it, on a made-up story: demo ids from a setup script, `dry` and `record` modes, `check()` on every number before its caption, one `shots_<part>_record.json` per part.
   It reads the scratch database prefix from the todos settings, and runs off-camera Python through the `ODOO_SHELL` command.
-- `encode.mjs`: `node encode.mjs <out_dir> <raw_part1> <raw_part2> --shots part1.json,part2.json --name <task>_video` writes `<name>.mp4` and `<name>.webm`.
-  The WebM comes from `FFMPEG` when set, else Playwright's own ffmpeg in `~/.cache/ms-playwright`, else the ffmpeg on PATH.
+- `encode.mjs`: `node encode.mjs <out_dir> <raw_part1> <raw_part2> --shots part1.json,part2.json --name <task>_video` writes `<name>.mp4`, `<name>.webm` and `<out_dir>/pane_frames`.
+  `pane_frames` is what the review pane plays: 4 PNG frames a second from `frame-0001.png` on, at most 1024 pixels wide, with `frames.json` and the MP4 as `video.mp4`.
+  The WebM and the pane frames come from `FFMPEG` when set, else Playwright's own ffmpeg in `~/.cache/ms-playwright`, else the ffmpeg on PATH.
   The MP4 comes from GStreamer's `x264enc` when it is installed, else from ffmpeg's `libx264`.
 - `contact_sheet.py <frames_dir> <shots.json> <out.png>`: one sheet of the frames in shot order; look at it before calling the video done.
 - `cuts_check.py <webm> <shots.json> <frames_dir> <out_dir>`: checks that no frame shows an old caption with new figures.
@@ -49,7 +50,7 @@ Installing Belgian payroll takes about ten minutes per database, so videos copy 
 3. Copy `film_example.mjs` to `<notes>/task-<task>/video/film.mjs` and rewrite its steps; keep `check()` before each caption that shows a number.
 4. Run Part 1 on the before server, `node film.mjs part1 dry`, then `record`; update the module with the fix, then Part 2 the same way.
 5. Encode, build the contact sheet, run the cuts check, and look at a few frames.
-6. In `review.json` proof media, put the frames folder as the first item, titled "Video: <what it shows>", so the review pane plays it like a video.
+6. In `review.json` proof media, put `<out_dir>/pane_frames` (not the `frames` folder of stills) as the first item, titled "Video: <what it shows>", so the review pane plays it like a video.
 7. No web page and no artifact: the owner watches the video from the review pane.
 
 ## Needs

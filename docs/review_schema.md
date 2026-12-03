@@ -78,6 +78,7 @@ Tools in `<kit>/tools/review/`, where `<kit>` is the kit folder of the settings:
   - `caption` says what to look at; the pane also shows it where the terminal cannot draw pixels.
   - `image`: one PNG of at most 2 MiB.
   - `frames`: a folder with `frame-0001.png`, `frame-0002.png`, ... (each at most 2 MiB), `frames.json` = `{ "fps": 4, "width": <px>, "height": <px>, "count": <n> }`, and `video.mp4` when ffmpeg was installed.
+    The demo video's frames folder is `pane_frames`, which `<kit>/tools/video/encode.mjs` writes next to the video.
 - `proof.tests`: one row per run, `result` with the counts.
 - `proof.replies`: one file per drafted reply, holding only the text to post (no "Draft ..., not sent" heading, no quoted line: the person copies the file whole), shown as a page, with a one-line `gist`. A reply the person must send by hand is also a `send` step naming the same file.
 - `next`: the steps that move the task on, in order. Every step has:

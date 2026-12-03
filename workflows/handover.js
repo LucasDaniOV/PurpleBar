@@ -307,7 +307,7 @@ Then start both servers in parallel, each with ${T.kit}/tools/video/prepare.sh $
 The story to film: ${T.browserSteps || BROWSER_STEPS}
 Captions in plain words a new payroll officer understands, at most two lines each; every number in a caption read from the screen with a check before it is shown. At most 90 seconds: the one key flow of the task, today then with the fix, intro card first, summary card last.
 Check your own contact sheet and retake only for a wrong number or a misleading shot, never for caption polish; the whole video job should take about 20 to 30 minutes.
-Everything goes to ${DIR}/video/: setup_demo.py, demo_ids.json, film.mjs, the raw folders, the shots files, ${T.task}_video.mp4 and .webm, the contact sheet, and the cuts check. No web page and no artifact: the owner watches the video from the review pane. Look at the contact sheet and a few frames yourself.
+Everything goes to ${DIR}/video/: setup_demo.py, demo_ids.json, film.mjs, the raw folders, the shots files, ${T.task}_video.mp4 and .webm with the pane_frames folder that encode.mjs writes next to them, the contact sheet, and the cuts check. No web page and no artifact: the owner watches the video from the review pane. Look at the contact sheet and a few frames yourself.
 README.md there: what was filmed, the shot list with times, the numbers checked, console errors, and the ERROR and WARNING counts of both server logs. Cleanup: servers, Chrome, DBs, filestores, the before worktree. Report problems as findings.`, { label: `browser ${T.task} (${M.browser})`, phase: 'Proof', model: M.browser, effort: E.browser, schema: FINDINGS }),
   ])
   tests = proof[0]
@@ -376,7 +376,7 @@ Then write ${DIR}/review.json, the owner's review pages, in the format of ${T.ki
 ${ROUND}
 - summary: one or two plain lines, what changed and why. context: the HANDOFF and the main logs and diffs.
 - decisions: only what the owner alone can decide, each a question with 2 to 4 options, the recommended one and the effect of each, with media when it helps; none when nothing is left to decide. Every option carries "then": "go" when the scripts on file may run after that answer, "work" when the answer asks for a change first.${scout.verdict === 'decide' && scout.decision ? ` Ask the scout's open decision ("${scout.decision.question}") as one of them, with the option the lead built (${scout.decision.recommended}) as the recommended one and "then": "go" on it.` : ''}
-- proof: the tests with their counts; media: first the demo video's frames folder titled "Video: <what it shows>" (the pane plays it like a video), then at most two key stills only if they add something; the commit message and PR body files; each drafted reply or message in its own file holding only the text to post, with no heading such as "Draft for ..., not sent" and no quoted line (split a combined draft into one file per reply next to it), posted false. No "command" in proof and no "verdict".
+- proof: the tests with their counts; media: first the demo video's frames folder ${DIR}/video/pane_frames titled "Video: <what it shows>" (the pane plays it like a video), then at most two key stills only if they add something; the commit message and PR body files; each drafted reply or message in its own file holding only the text to post, with no heading such as "Draft for ..., not sent" and no quoted line (split a combined draft into one file per reply next to it), posted false. No "command" in proof and no "verdict".
 ${NEXT}
 ${DRAFTS}
 ${PRACTICE_STEP}

@@ -172,7 +172,7 @@ The video agent of a hand-over follows `$TODOS_KIT/docs/video.md`; read it whole
 - Copy `$TODOS_KIT/tools/video/film_example.mjs` to `<notes>/task-<id>/video/film.mjs` and rewrite its story; keep a `check()` before every caption that shows a number.
 - Prepare both sides with `$TODOS_KIT/tools/video/prepare.sh`, on two of the browser ports, in parallel.
 - Encode with `encode.mjs`, then look at the contact sheet and run `cuts_check.py` before calling the video done.
-- Put the frames folder first in `proof.media`, titled "Video: <what it shows>": the pane plays it.
+- Put the `pane_frames` folder that `encode.mjs` writes next to the video first in `proof.media`, titled "Video: <what it shows>": the pane plays it.
 - Headless Chrome only; no web page and no artifact.
 
 ## 11. Test databases
