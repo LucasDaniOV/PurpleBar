@@ -3,7 +3,7 @@
 
 The person's own ! commands are no tool calls, so this hook never sees them.
 It denies pushing and posting: git push, GitHub writes through gh, and running a script that pushes or posts.
-A script that pushes or posts may run only with DRY=1 in front, and only when the script itself checks DRY.
+No flag lets such a script run, not even DRY=1.
 It does nothing while the guard setting is off, and it stays on when the settings cannot be read.
 """
 import json
@@ -22,8 +22,6 @@ from send_patterns import GH_WRITE, GIT_PUSH, gh_api_writes  # noqa: E402
 
 # What a script must contain to count as pushing or posting.
 WRITES = (GIT_PUSH, GH_WRITE)
-DRY_GUARD = re.compile(r"\bDRY\b")
-DRY_RUN = re.compile(r"(?:^|[\s;&|(\"'])DRY=1\b")
 HEREDOC = re.compile(r"(?<!<)<<-?(?!<)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 COUNT = re.compile(r"\d+(?:\.\d+)?[smhd]?")
@@ -123,22 +121,18 @@ def walk(text, depth=0):
         yield from programs(words, depth)
 
 
-def check_script(path, dry):
-    """Deny running a script that pushes or posts, unless DRY=1 is set and the script checks DRY."""
+def check_script(path):
+    """Deny running a script that pushes or posts."""
     try:
         with open(path, errors="replace") as f:
             text = f.read(200000)
     except OSError:
         # A script that cannot be read is judged by its name.
         if re.search(r"push|_prs?\b|post|send", os.path.basename(path)):
-            deny("Blocked: %s looks like a push script and cannot be read to check its DRY guard." % path + OWNER)
+            deny("Blocked: %s looks like a push script and cannot be read." % path + OWNER)
         return
-    if not (any(pattern.search(text) for pattern in WRITES) or gh_api_writes(text)):
-        return
-    if not dry:
-        deny("Blocked: %s pushes or posts; only a DRY=1 run of it is allowed." % path + OWNER)
-    if not DRY_GUARD.search(text):
-        deny("Blocked: %s pushes or posts and has no DRY guard, so DRY=1 would not stop it." % path + OWNER)
+    if any(pattern.search(text) for pattern in WRITES) or gh_api_writes(text):
+        deny("Blocked: %s pushes or posts, and no flag lets it run, not even DRY=1." % path + OWNER)
 
 
 def main():
@@ -155,20 +149,19 @@ def main():
         deny("Blocked: git push." + OWNER + MENTION)
     if GH_WRITE.search(command) or gh_api_writes(command):
         deny("Blocked: a GitHub write through gh." + OWNER + MENTION)
-    dry = bool(DRY_RUN.search(command))
     cwd = str(data.get("cwd") or os.getcwd())
     try:
         found = list(walk(command))
     except Exception:
         # A command this hook cannot read is judged by its text alone.
-        if re.search(r"push\w*\.sh", command) and not dry:
+        if re.search(r"push\w*\.sh", command):
             deny("Blocked: the command may run a push script and could not be read." + OWNER)
         return
     for program, args in found:
         if program == "cd":
             cwd = os.path.join(cwd, os.path.expanduser(args[0])) if args else os.path.expanduser("~")
         elif program.endswith(".sh"):
-            check_script(os.path.join(cwd, os.path.expanduser(program)), dry)
+            check_script(os.path.join(cwd, os.path.expanduser(program)))
 
 
 if __name__ == "__main__":

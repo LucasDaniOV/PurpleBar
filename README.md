@@ -153,7 +153,7 @@ Its docs folder holds the long form of each part.
 - Claude never pushes, posts, comments or writes to odoo.com: such steps stay drafts, and you send them.
 - With the `guard` setting on, a hook blocks any command of Claude's that pushes or posts, and the system prompt carries the workspace rules.
 - A send script only runs when you run it.
-  Claude may run it with `DRY=1` in front, and only when the script itself checks `DRY`.
+  Claude never runs it, not even with `DRY=1` in front.
 
 ## 10. Update
 

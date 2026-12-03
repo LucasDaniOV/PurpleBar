@@ -59,12 +59,10 @@ class GuardTest(unittest.TestCase):
         self.assertIsNone(self.decide('gh api repos/o/r/pulls/1'))
         self.assertIsNone(self.decide('gh pr view 1 --comments'))
 
-    def test_push_script_needs_dry_and_its_guard(self):
-        guarded = self.script('send_one.sh', '#!/bin/bash\nif [ -n "${DRY:-}" ]; then echo would push; exit 0; fi\ngit push dev x\n')
-        unguarded = self.script('send_two.sh', '#!/bin/bash\ngit push dev x\n')
-        self.assertIn('only a DRY=1 run', self.decide(f'bash {guarded}'))
-        self.assertIsNone(self.decide(f'DRY=1 bash {guarded}'))
-        self.assertIn('no DRY guard', self.decide(f'DRY=1 bash {unguarded}'))
+    def test_a_push_script_is_denied_even_with_dry(self):
+        sender = self.script('send_one.sh', '#!/bin/bash\n# DRY=1 prints what it would push.\ngit push dev x\n')
+        self.assertIn('pushes or posts', self.decide(f'bash {sender}'))
+        self.assertIn('pushes or posts', self.decide(f'DRY=1 bash {sender}'))
 
     def test_a_script_that_only_reads_runs(self):
         reader = self.script('check.sh', '#!/bin/bash\ngit fetch origin\ngh pr view 1\n')
