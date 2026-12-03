@@ -1217,12 +1217,12 @@ const actOnStep = async ($: EngineInterface, shown: string, isCopy: boolean) => 
   }
   if (now.kind === 'none' && isFallback(data)) {
     await handOver($, stepsPrompt(cur.task, cur.path))
-  } else if (now.kind === 'done') {
-    // A refresh brought the row back for news its finished steps do not hold, so Claude plans the next steps first.
+  } else if (now.kind === 'done' || now.kind === 'wait') {
+    // A refresh brought the row back for news its steps do not hold, so Claude plans the next steps first.
     const todos = await read($, list)
     const item = todos.items.find(one => one.id === cur.item)
     if (item && isBack(item, (await read($, steps))[item.id], todos.checkedAt)) {
-      await handOver($, roundPrompt(cur.task, cur.path, item.action))
+      await handOver($, roundPrompt(cur.task, cur.path, item.action, now.kind === 'wait' ? now.step : undefined))
     }
   } else if (now.kind === 'blocked') {
     await showPage($, `decision:${now.first}`)

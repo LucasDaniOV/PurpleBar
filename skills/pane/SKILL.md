@@ -129,7 +129,7 @@ The page keys send their own prompts, and each prompt's lines say what to do:
 - `g` on "Claude continues": "do the next step of task ..." or "continue task ... with my answers in its review".
 - `g` on a run step that is not ready: "task ... is not ready to run: ...", which asks for a new practice run.
 - `g` on an older review without steps: "task ... has an older review that lists no next steps".
-- `g` on a finished review that a refresh brought back: "every step of task ... is done, but the todo list says it waits for me again".
+- `g` on a review that a refresh brought back: "every step of task ... is done, but the todo list says it waits for me again", or "task ... waits for ..., but the todo list says it now waits for me" while a wait step is still open.
 - `c` on any page: "change something in task ..., noted on the review page ...".
 - On a row without a review: "write the review page for todo ... from the notes that exist".
 

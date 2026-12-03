@@ -573,6 +573,24 @@ test('a finished review on a row a refresh brought back says why it is back, and
   await ui.unmount()
 })
 
+test('an open wait on a row a refresh brought back offers g, which hands the news and the wait to Claude, and no h that would drop the row', async ($, on) => {
+  const back = { ...withReview('9000003'), waiting: true, action: 'The tests went red: look at the failure.' }
+  const { world, ui } = await begin($, on, {
+    [TODOS]: { ...todos({ c: back }), checkedAt: '2026-11-19T11:30:00Z' },
+    [reviewPath('9000003')]: reviewOf('9000003', [{ ...RUN, done: DONE }, WAIT]),
+  })
+  await ui.press({ key: 'key-j' })
+  await ui.press({ key: 'key-j' })
+  await ui.press({ key: 'key-m' })
+  expect(await ui.find({ key: 'review-h' })).toBeUndefined()
+  expect((await ui.find({ key: 'review-g' }))?.props.label).toBe('ask Claude to plan the next step')
+  await ui.press({ key: 'review-g' })
+  const lines = world.prompts[0]?.text.split('\n') ?? []
+  expect(lines[0]).toBe('From the todos pane: task 9000003 waits for the tests to go green, but the todo list says it now waits for me: The tests went red: look at the failure.')
+  expect(lines[2]).toBe('The wait step "Tests on the pull request" is still open: close it with review.py done 9000003 green if what it waits for happened, else put the new steps before it.')
+  await ui.unmount()
+})
+
 test('a row that only waits leaves the list at the next tick, unless a later refresh says it waits for the owner or u brought it back', async ($, on) => {
   const waits = (task: string) => reviewOf(task, [{ ...RUN, done: DONE }, WAIT])
   const { world, clock, ui } = await begin($, on, {

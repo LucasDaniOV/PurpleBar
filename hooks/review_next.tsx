@@ -125,11 +125,15 @@ export const continuePrompt = (task: string, path: string, why: string[], label 
     ...skillLines(),
   ].join('\n')
 
-// g on the next step page of a review whose steps are all done, on a row a refresh brought back.
-export const roundPrompt = (task: string, path: string, action: string) =>
+// g on the next step page of a row a refresh brought back, while its review waits or has every step done.
+// No step after an open wait shows, so the new steps go before it unless it is closed.
+export const roundPrompt = (task: string, path: string, action: string, wait?: WaitStep) =>
   [
-    `From the todos pane: every step of task ${task} is done, but the todo list says it waits for me again: ${action}`,
+    wait
+      ? `From the todos pane: task ${task} waits for ${wait.when}, but the todo list says it now waits for me: ${action}`
+      : `From the todos pane: every step of task ${task} is done, but the todo list says it waits for me again: ${action}`,
     `Start a new round in ${path}: move the finished round's answered decisions and posted or obsolete drafts to review_archive_<mmdd>.json as ${schema()} says, then add the next steps for this news.`,
+    ...(wait ? [`The wait step "${wait.label}" is still open: close it with review.py done ${task} ${wait.id} if what it waits for happened, else put the new steps before it.`] : []),
     'Do no work on the task itself yet: only the steps, then run review.py check and review.py sync.',
     KEEP_MARKS,
     NOTHING_SENT,
@@ -599,8 +603,9 @@ export async function drawNext($: EngineInterface, e: RenderInput<'Pane'>, view:
             <Button key="review-f" hotkey="f" plain label={isWhole ? 'only what I need' : 'whole message'} onPress={() => void update($, whole, cur => (cur === wholeKey ? '' : wholeKey))} />
           )}
           {current.kind === 'do' && <Button key="review-d" hotkey="d" plain label="I did it" onPress={() => view.mark(current.step.id, true)} />}
-          {current.kind === 'wait' && <Button key="review-h" hotkey="h" plain label="it happened" onPress={() => view.mark(current.step.id, true)} />}
-          {current.kind === 'done' && view.isWaiting && <Button key="review-g" hotkey="g" plain label="ask Claude to plan the next step" onPress={view.act} />}
+          {/* On a row a refresh brought back, h would settle the row and lose its news, so g hands the open wait to Claude instead. */}
+          {current.kind === 'wait' && !view.isWaiting && <Button key="review-h" hotkey="h" plain label="it happened" onPress={() => view.mark(current.step.id, true)} />}
+          {(current.kind === 'done' || current.kind === 'wait') && view.isWaiting && <Button key="review-g" hotkey="g" plain label="ask Claude to plan the next step" onPress={view.act} />}
           {current.kind === 'none' && isOld && <Button key="review-g" hotkey="g" plain label="ask Claude to write the next steps" onPress={view.act} />}
         </Box>
         {/* y copies as g does on a send step, so its button stays out of sight. */}
