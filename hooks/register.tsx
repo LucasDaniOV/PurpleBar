@@ -1816,7 +1816,7 @@ export const register: Register = (on, options) => {
     }
     await $.command.register({ name: 'todos', description: 'Open or close your todo pane: what others wait on first, then work still in development, then tasks nobody took yet' })
     await $.agent.register({ name: AGENT, description: 'Answers the questions asked in the todos review pane, which runs it itself.', prompt: rules(), tools: ['Read', 'Bash'], model: ASK_MODEL, effort: 'low', maxTurns: 12 }).catch(() => undefined)
-    // The local check reads files only, and it runs where the plugin folder is known, so the header can count what is missing.
+    // The local check makes no network call, and it runs where the plugin folder is known, so the header can count what is missing.
     // The picture of the header is drawn there too, by a script of the plugin folder.
     if (settings().pluginRoot !== '') {
       void checkConnections($, false)

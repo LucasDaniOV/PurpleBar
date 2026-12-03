@@ -26,7 +26,7 @@ For pure-Python probing that never goes near HTTP, use `odoo-bin shell` (below).
 
 ## Prerequisites
 
-Check them once; the Connections view of the todos pane (`c`) checks them too:
+Check them once:
 
 ```bash
 psql --version            # PostgreSQL, local socket auth as your own user

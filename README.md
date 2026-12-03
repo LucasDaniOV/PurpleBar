@@ -104,7 +104,7 @@ Each row says ok, missing or failed, where it found the thing, and one command o
   odoo and enterprise push to a `dev` remote on the `odoo-dev` forks, for Odoo staff with access to those forks; upgrade pushes to `odoo/upgrade` itself, and is optional.
 - Chrome or Chromium, ffmpeg and agent-browser, which a plain Linux lacks: where each is found, with the version of Chrome and ffmpeg.
 
-The check at each start reads files only.
+The check at each start makes no network call.
 `t` in the view also calls odoo.com and GitHub and starts Chrome headless.
 
 ## 6. First refresh

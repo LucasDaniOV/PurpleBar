@@ -57,7 +57,7 @@ export async function checkConnections($: EngineInterface, full: boolean): Promi
 
 export type ConnectionsPage = { hold: RenderChildren; onBack: () => void; onTest: () => void }
 
-// The view: a table of the connections, like the list, with a fix line in the accent under the details of each that is not ok, and where the settings live.
+// The view: a table of the connections, like the list, with a fix line in the accent under the details of each that is not ok.
 // The focus sits on back, so Enter can only go back.
 export async function drawConnections($: EngineInterface, e: RenderInput<'Pane'>, page: ConnectionsPage) {
   const { Box, Text, Button } = $.ui.resolve(e)
