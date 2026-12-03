@@ -105,7 +105,7 @@ report 2 "$ok" "todos_config.py: defaults and configMissing without settings, th
     cat "$SCRATCH/connections.json"
     rows="$(json_get "'\n'.join(r['name'] + '|' + r['status'] + '|' + r['fix'] for r in v['rows'])" "$SCRATCH/connections.json")"
     echo "$rows"
-    grep -q '^odoo.com|missing|.*refresh_api_key.py --set -' <<< "$rows" \
+    grep -q '^odoo.com|missing|make a key at https://www.odoo.com/my/security' <<< "$rows" \
         && grep -q '^GitHub|missing|gh auth login' <<< "$rows" \
         && grep -q '^odoo|missing|.*/odoo remote add dev' <<< "$rows" \
         && grep -q '^enterprise|missing|.*/enterprise remote add dev' <<< "$rows" \

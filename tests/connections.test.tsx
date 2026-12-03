@@ -5,7 +5,7 @@ import { LOGO, LOGO_PNG, TODOS, mount, shows, start } from './kit'
 // The connections view: c opens it, t checks again with the network, b goes back to the list.
 // The engine names the plugin folder here, so the session start runs the local check.
 
-const FIX = 'python3 ~/.local/share/todos-pane/kit/skills/odoo-com-tasks/refresh_api_key.py --set - --login <your odoo.com email>'
+const FIX = 'make a key at https://www.odoo.com/my/security and write it into ~/.config/odoo-tasks/credentials.json (mode 600), as the README says'
 const ROWS = [
   { name: 'odoo.com', status: 'missing', details: 'no key file and no ODOO_API_KEY', fix: FIX },
   { name: 'GitHub', status: 'ok', details: 'gh signed in as jdoe', fix: '' },

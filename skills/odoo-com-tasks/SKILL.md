@@ -17,8 +17,6 @@ The todos settings hold the project id the queue uses by default (`project`, set
 ## Credentials — one-time setup
 
 Never paste an API key into the chat.
-The simplest setup is `python3 "$TODOS_KIT/skills/odoo-com-tasks/refresh_api_key.py" --set - --login <your odoo.com email>`.
-It asks for the key without echo, checks it, and writes the file below with mode 600.
 Two ways to supply credentials, checked in this order (env wins):
 
 1. Env vars: `ODOO_URL` (default `https://www.odoo.com`), `ODOO_DB`, `ODOO_LOGIN`, `ODOO_API_KEY`

@@ -96,8 +96,8 @@ Each row says ok, missing or failed, where it found the thing, and one command o
 
 - odoo.com: the API key file `~/.config/odoo-tasks/credentials.json` (mode 600), or the `ODOO_URL`, `ODOO_DB`, `ODOO_LOGIN` and `ODOO_API_KEY` variables; the row names the one whose key the scripts use.
   The key is no plugin setting, since the scripts that call odoo.com cannot read what Claude Code keeps for a plugin; a file only you can read holds it instead.
-  Make a key at https://www.odoo.com/my/security (New API Key), then store it from a shell:
-  `python3 ~/.local/share/todos-pane/kit/skills/odoo-com-tasks/refresh_api_key.py --set - --login <your odoo.com email>`, and paste the key at its prompt.
+  Make a key at https://www.odoo.com/my/security (New API Key), then write it into that file yourself, readable by you only (`chmod 600`):
+  `{"db": "odoo", "login": "<your odoo.com email>", "api_key": "<the key>"}`.
   Never paste the key in the chat.
 - GitHub: `gh` signed in (`gh auth login`, then `gh auth setup-git`).
 - odoo, enterprise and upgrade: each checkout in the repos folder and the remote its branches are pushed to.

@@ -80,7 +80,7 @@ class ConnectionsTest(unittest.TestCase):
         self.assertEqual(list(rows), ROWS)
         # upgrade is optional, so only that row is ok.
         self.assertEqual({name: row['status'] for name, row in rows.items()}, {name: 'ok' if name == 'upgrade' else 'missing' for name in ROWS})
-        self.assertIn('refresh_api_key.py --set - --login', rows['odoo.com']['fix'])
+        self.assertEqual(rows['odoo.com']['fix'], 'make a key at https://www.odoo.com/my/security and write it into ~/.config/odoo-tasks/credentials.json (mode 600), as the README says')
         self.assertIn('install the GitHub CLI', rows['GitHub']['fix'])
         self.assertEqual((rows['odoo']['details'], rows['odoo']['fix']), ('~/src/odoo · no checkout', 'git clone git@github.com:odoo/odoo.git ~/src/odoo, or set the repos folder in /config'))
         self.assertEqual(rows['upgrade']['details'], '~/src/upgrade · no checkout (optional)')

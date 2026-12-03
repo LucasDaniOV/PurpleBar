@@ -60,8 +60,8 @@ def row(name, problems, details):
     return {'name': name, 'status': status, 'details': ' · '.join(one for one in details if one), 'fix': fix if status != 'ok' else ''}
 
 
-def odoo_com(values, full):
-    key_fix = f"python3 {tilde(values['kit'])}/skills/odoo-com-tasks/refresh_api_key.py --set - --login <your odoo.com email>"
+def odoo_com(full):
+    key_fix = f'make a key at https://www.odoo.com/my/security and write it into {tilde(KEY_FILE)} (mode 600), as the README says'
     creds, source, problems, details = {}, '', [], []
     if os.path.exists(KEY_FILE):
         try:
@@ -183,7 +183,7 @@ def check(full):
     return {
         'tested': time.strftime('%H:%M'),
         'full': full,
-        'rows': [odoo_com(values, full), github(full), *(checkout(values, name) for name in REPOS), *programs(full)],
+        'rows': [odoo_com(full), github(full), *(checkout(values, name) for name in REPOS), *programs(full)],
     }
 
 
