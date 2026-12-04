@@ -1,9 +1,20 @@
 # Setup and reference
 
-The long form of the README: what the kit needs, every setting, and how each part works.
+The long form of the README: the install steps, every setting, and how each part works.
 
-## 1. Needs
+## 1. Install
 
+You ask Claude Code to install the plugin from this repo's URL, and it goes through these steps with you:
+
+1. It checks your machine against the needs below, and says what each missing one is for and how to get it.
+2. It asks for the three settings of section 2: your Odoo login, your repos folder, and the odoo.com project or `0` for none.
+3. It installs the plugin: `claude plugin install todos --marketplace <this repo's URL> --config login=<login> --config reposDir=<folder> --config project=<id>`.
+4. You make the odoo.com key of section 3 and write its file yourself, since the key must never go through the chat.
+5. You start a new Claude Code session, type `/todos`, and press `c` to check the connections.
+
+It needs:
+
+- Read access to this repo, and a git credential for it: an SSH key, or `gh auth login` then `gh auth setup-git`.
 - Claude Code 2.1.334 or newer.
 - Python 3.10 or newer, git, and the GitHub CLI (`gh`).
 - PostgreSQL client tools, `flock`, `ss` and `bc` for the test databases.
