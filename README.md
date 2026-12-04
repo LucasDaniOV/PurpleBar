@@ -5,6 +5,10 @@ It lists your open odoo.com tasks and pull requests, with what others wait on fi
 One key hands a task to Claude in the background, which leaves a review page with the proof and the drafts.
 Nothing goes out without you.
 
+![The list, a task's details, then its review page playing the fix's video](docs/media/demo.gif)
+
+<img src="docs/media/list.png" alt="The list of tasks and pull requests" width="49%"> <img src="docs/media/review.png" alt="A review page with one decision left" width="49%">
+
 ## Install
 
 You need read access to this repo, and a git credential: an SSH key, or `gh auth login` then `gh auth setup-git`.
